@@ -1,0 +1,98 @@
+
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b1020">
+<title>VideoPull - Video Downloader</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0b1020;color:#fff;font-family:Arial,sans-serif}
+main{max-width:560px;margin:auto;padding:35px 18px}
+.brand{color:#91aaff;font-weight:bold;letter-spacing:3px}
+h1{font-size:42px;line-height:1.1}
+p{color:#aebbd5;line-height:1.6}
+.panel{background:#17223a;padding:20px;border-radius:20px;margin-top:25px}
+input{width:100%;padding:16px;border-radius:12px;border:1px solid #52617e;background:#0b1428;color:white;font-size:16px}
+button{width:100%;padding:16px;border:0;border-radius:12px;background:#829eff;color:#081126;font-weight:bold;font-size:16px;margin-top:12px}
+button:disabled{opacity:.5}
+#status{color:#b8c9f5;margin-top:15px}
+.quality{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#263550;padding:12px;border-radius:12px;margin-top:10px}
+.quality button{width:auto;margin:0;padding:12px;font-size:13px}
+#result{display:none}
+.note{font-size:12px;color:#9eacc8;margin-top:20px}
+</style>
+</head>
+<body>
+<main>
+<div class="brand">↓ VIDEOPULL</div>
+<h1>Download Videos.<br>Choose Quality.</h1>
+<p>Paste your video link and select your preferred download quality.</p>
+<div class="panel">
+<input id="url" type="url" placeholder="Paste video URL here">
+<button id="analyze">Analyze Video</button>
+<div id="status"></div>
+<div id="result">
+<h3 id="title"></h3>
+<div id="formats"></div>
+</div>
+<p class="note">Only download public videos you own or have permission to download. DRM and restricted content are not supported.</p>
+</div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+$('analyze').onclick=async()=>{
+const url=$('url').value.trim();
+if(!url){$('status').textContent='Paste a video URL first.';return}
+$('analyze').disabled=true;
+$('status').textContent='Analyzing video...';
+$('result').style.display='none';
+try{
+const r=await fetch('/api/analyze',{
+method:'POST',
+headers:{'Content-Type':'application/json'},
+body:JSON.stringify({url})
+});
+const d=await r.json();
+if(!r.ok)throw Error(d.detail||'Could not analyze video');
+$('title').textContent=d.title;
+$('formats').replaceChildren();
+d.formats.forEach(f=>{
+const row=document.createElement('div');
+row.className='quality';
+const label=document.createElement('b');
+label.textContent=f.label;
+const btn=document.createElement('button');
+btn.textContent='Download MP4';
+btn.onclick=async()=>{
+btn.disabled=true;
+btn.textContent='Preparing...';
+try{
+const response=await fetch('/api/download?format_id='+encodeURIComponent(f.format_id),{
+method:'POST',
+headers:{'Content-Type':'application/json'},
+body:JSON.stringify({url})
+});
+if(!response.ok)throw Error('Download failed');
+const blob=await response.blob();
+const objectURL=URL.createObjectURL(blob);
+const a=document.createElement('a');
+a.href=objectURL;
+a.download='videopull.mp4';
+a.click();
+URL.revokeObjectURL(objectURL);
+}catch(e){$('status').textContent=e.message}
+finally{btn.disabled=false;btn.textContent='Download MP4'}
+};
+row.append(label,btn);
+$('formats').append(row);
+});
+$('result').style.display='block';
+$('status').textContent='Choose your quality below.';
+}catch(e){$('status').textContent=e.message}
+finally{$('analyze').disabled=false}
+};
+</script>
+</body>
+</html>
